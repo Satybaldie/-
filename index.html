@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+<title>Life Tracker — Привычки, Цели, Финансы</title>
+
+<meta name="theme-color" content="#6750A4" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#141218" media="(prefers-color-scheme: dark)" />
+<meta name="description" content="Офлайн-приложение для трекинга привычек, целей и финансов" />
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" href="icons/favicon.png" />
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Life Tracker" />
+
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- ============================== SPLASH ============================== -->
+<div id="splash-screen">
+  <div class="splash-logo">🎯</div>
+  <div class="splash-title">Life Tracker</div>
+  <div class="splash-spinner"></div>
+</div>
+
+<!-- ============================== TOP APP BAR ============================== -->
+<header class="top-app-bar">
+  <h1 id="page-title">Привычки</h1>
+  <div class="top-actions">
+    <button id="theme-toggle-btn" class="icon-btn" title="Сменить тему">🌙</button>
+    <button id="menu-btn" class="icon-btn" title="Меню">⋮</button>
+  </div>
+</header>
+
+<!-- ============================== MENU DROPDOWN ============================== -->
+<div id="menu-dropdown" class="menu-dropdown hidden">
+  <button id="export-btn" class="menu-item">⬇️ Экспорт резервной копии</button>
+  <button id="import-btn" class="menu-item">⬆️ Импорт резервной копии</button>
+  <input type="file" id="import-file-input" accept="application/json" class="hidden" />
+</div>
+
+<!-- ============================== MAIN CONTENT ============================== -->
+<main id="app-content">
+
+  <!-- ---------- HABITS VIEW ---------- -->
+  <section id="view-habits" class="view">
+    <div class="search-bar">
+      <input type="search" id="habits-search" placeholder="Поиск привычек…" />
+    </div>
+    <div class="filter-chips" id="habits-filters">
+      <button class="chip active" data-freq="all">Все</button>
+      <button class="chip" data-freq="daily">Ежедневные</button>
+      <button class="chip" data-freq="weekly">Еженедельные</button>
+      <button class="chip" data-freq="monthly">Ежемесячные</button>
+    </div>
+
+    <div id="habits-list" class="card-list"></div>
+    <div id="habits-empty" class="empty-state hidden">
+      <div class="empty-icon">🌱</div>
+      <p>Пока нет привычек. Нажмите «+», чтобы создать первую!</p>
+    </div>
+  </section>
+
+  <!-- ---------- GOALS VIEW ---------- -->
+  <section id="view-goals" class="view hidden">
+    <div class="search-bar">
+      <input type="search" id="goals-search" placeholder="Поиск целей…" />
+    </div>
+    <div class="filter-chips" id="goals-filters">
+      <button class="chip active" data-status="all">Все</button>
+      <button class="chip" data-status="active">Активные</button>
+      <button class="chip" data-status="completed">Завершённые</button>
+    </div>
+
+    <div id="goals-list" class="card-list"></div>
+    <div id="goals-empty" class="empty-state hidden">
+      <div class="empty-icon">🏆</div>
+      <p>Целей пока нет. Начните с малого — добавьте первую цель!</p>
+    </div>
+  </section>
+
+  <!-- ---------- FINANCE VIEW ---------- -->
+  <section id="view-finance" class="view hidden">
+    <div class="finance-summary card">
+      <div class="finance-summary-row">
+        <div class="finance-summary-item">
+          <span class="label">Доходы</span>
+          <span class="value income" id="sum-income">0 ₽</span>
+        </div>
+        <div class="finance-summary-item">
+          <span class="label">Расходы</span>
+          <span class="value expense" id="sum-expense">0 ₽</span>
+        </div>
+        <div class="finance-summary-item">
+          <span class="label">Баланс</span>
+          <span class="value" id="sum-balance">0 ₽</span>
+        </div>
+      </div>
+      <div class="budget-row">
+        <div class="budget-info">
+          <span id="budget-text">Бюджет на месяц не задан</span>
+        </div>
+        <button id="set-budget-btn" class="text-btn">Задать бюджет</button>
+      </div>
+      <div class="budget-progress-track" id="budget-progress-track" style="display:none;">
+        <div class="budget-progress-fill" id="budget-progress-fill"></div>
+      </div>
+    </div>
+
+    <div class="month-selector">
+      <button id="month-prev" class="icon-btn">‹</button>
+      <span id="current-month-label"></span>
+      <button id="month-next" class="icon-btn">›</button>
+    </div>
+
+    <div class="filter-chips" id="finance-filters">
+      <button class="chip active" data-type="all">Все</button>
+      <button class="chip" data-type="income">Доходы</button>
+      <button class="chip" data-type="expense">Расходы</button>
+    </div>
+
+    <div id="finance-list" class="card-list"></div>
+    <div id="finance-empty" class="empty-state hidden">
+      <div class="empty-icon">💸</div>
+      <p>Операций за этот месяц ещё нет.</p>
+    </div>
+  </section>
+
+  <!-- ---------- STATS VIEW ---------- -->
+  <section id="view-stats" class="view hidden">
+    <div class="card">
+      <h3>Привычки — выполнение за 14 дней</h3>
+      <canvas id="chart-habits-line" class="chart-canvas"></canvas>
+    </div>
+    <div class="card">
+      <h3>Привычки — по категориям</h3>
+      <canvas id="chart-habits-pie" class="chart-canvas"></canvas>
+      <div id="legend-habits-pie" class="chart-legend"></div>
+    </div>
+    <div class="card">
+      <h3>Цели — прогресс</h3>
+      <canvas id="chart-goals-bar" class="chart-canvas"></canvas>
+    </div>
+    <div class="card">
+      <h3>Расходы по категориям (этот месяц)</h3>
+      <canvas id="chart-finance-pie" class="chart-canvas"></canvas>
+      <div id="legend-finance-pie" class="chart-legend"></div>
+    </div>
+    <div class="card">
+      <h3>Доходы и расходы — последние 6 месяцев</h3>
+      <canvas id="chart-finance-line" class="chart-canvas"></canvas>
+    </div>
+  </section>
+
+</main>
+
+<!-- ============================== FAB (кнопка добавления) ============================== -->
+<button id="fab-add" class="fab" title="Добавить">+</button>
+
+<!-- ============================== BOTTOM NAVIGATION ============================== -->
+<nav class="bottom-nav">
+  <button class="nav-item active" data-view="habits">
+    <span class="nav-icon">✅</span><span class="nav-label">Привычки</span>
+  </button>
+  <button class="nav-item" data-view="goals">
+    <span class="nav-icon">🎯</span><span class="nav-label">Цели</span>
+  </button>
+  <button class="nav-item" data-view="finance">
+    <span class="nav-icon">💰</span><span class="nav-label">Финансы</span>
+  </button>
+  <button class="nav-item" data-view="stats">
+    <span class="nav-icon">📊</span><span class="nav-label">Статистика</span>
+  </button>
+</nav>
+
+<!-- ============================== MODAL: overlay (общий для всех форм) ============================== -->
+<div id="modal-overlay" class="modal-overlay hidden">
+
+  <!-- ---------- Форма привычки ---------- -->
+  <div id="modal-habit" class="modal-sheet hidden">
+    <div class="modal-header">
+      <h2 id="habit-modal-title">Новая привычка</h2>
+      <button class="icon-btn close-modal">✕</button>
+    </div>
+    <form id="habit-form" class="modal-body">
+      <input type="hidden" id="habit-id" />
+      <label>Название
+        <input type="text" id="habit-name" required maxlength="60" placeholder="Например: Пить воду" />
+      </label>
+      <label>Описание (необязательно)
+        <textarea id="habit-description" maxlength="200" placeholder="Детали привычки…"></textarea>
+      </label>
+      <label>Категория
+        <input type="text" id="habit-category" list="habit-categories-list" placeholder="Здоровье, Учёба…" />
+        <datalist id="habit-categories-list"></datalist>
+      </label>
+      <label>Частота</label>
+      <div class="segmented" id="habit-frequency-segmented">
+        <button type="button" class="segment active" data-value="daily">Ежедневно</button>
+        <button type="button" class="segment" data-value="weekly">По дням недели</button>
+        <button type="button" class="segment" data-value="monthly">Раз в месяц</button>
+      </div>
+
+      <div id="habit-weekdays-picker" class="weekdays-picker hidden">
+        <button type="button" class="weekday-btn" data-day="1">Пн</button>
+        <button type="button" class="weekday-btn" data-day="2">Вт</button>
+        <button type="button" class="weekday-btn" data-day="3">Ср</button>
+        <button type="button" class="weekday-btn" data-day="4">Чт</button>
+        <button type="button" class="weekday-btn" data-day="5">Пт</button>
+        <button type="button" class="weekday-btn" data-day="6">Сб</button>
+        <button type="button" class="weekday-btn" data-day="0">Вс</button>
+      </div>
+
+      <label id="habit-monthday-label" class="hidden">Число месяца
+        <input type="number" id="habit-monthday" min="1" max="31" value="1" />
+      </label>
+
+      <label>Иконка (эмодзи)
+        <input type="text" id="habit-icon" maxlength="4" placeholder="✅" value="✅" />
+      </label>
+      <label>Цвет
+        <input type="color" id="habit-color" value="#6750A4" />
+      </label>
+
+      <div class="modal-actions">
+        <button type="button" id="habit-delete-btn" class="btn-text danger hidden">Удалить</button>
+        <button type="submit" class="btn-filled">Сохранить</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ---------- Детальный просмотр привычки (календарь активности) ---------- -->
+  <div id="modal-habit-detail" class="modal-sheet hidden">
+    <div class="modal-header">
+      <h2 id="habit-detail-title">Привычка</h2>
+      <button class="icon-btn close-modal">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="habit-detail-stats">
+        <div class="stat-box">
+          <span class="stat-value" id="habit-detail-streak">0</span>
+          <span class="stat-label">Серия дней 🔥</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-value" id="habit-detail-percent">0%</span>
+          <span class="stat-label">Выполнение</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-value" id="habit-detail-total">0</span>
+          <span class="stat-label">Всего отметок</span>
+        </div>
+      </div>
+      <h3>Календарь активности</h3>
+      <div class="calendar-nav">
+        <button id="habit-cal-prev" class="icon-btn">‹</button>
+        <span id="habit-cal-label"></span>
+        <button id="habit-cal-next" class="icon-btn">›</button>
+      </div>
+      <div id="habit-calendar" class="habit-calendar"></div>
+      <div class="modal-actions">
+        <button type="button" id="habit-detail-edit-btn" class="btn-tonal">Редактировать</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ---------- Форма цели ---------- -->
+  <div id="modal-goal" class="modal-sheet hidden">
+    <div class="modal-header">
+      <h2 id="goal-modal-title">Новая цель</h2>
+      <button class="icon-btn close-modal">✕</button>
+    </div>
+    <form id="goal-form" class="modal-body">
+      <input type="hidden" id="goal-id" />
+      <label>Название
+        <input type="text" id="goal-title" required maxlength="80" placeholder="Например: Выучить английский" />
+      </label>
+      <label>Заметки
+        <textarea id="goal-description" maxlength="400" placeholder="Заметки о цели…"></textarea>
+      </label>
+      <label>Категория
+        <input type="text" id="goal-category" list="goal-categories-list" placeholder="Карьера, Здоровье…" />
+        <datalist id="goal-categories-list"></datalist>
+      </label>
+      <label>Дедлайн
+        <input type="date" id="goal-deadline" />
+      </label>
+      <label>Прогресс вручную (%) — используется, если нет подзадач
+        <input type="range" id="goal-progress" min="0" max="100" value="0" />
+        <span id="goal-progress-value">0%</span>
+      </label>
+
+      <h3>Подзадачи</h3>
+      <div id="goal-subtasks-list" class="subtasks-list"></div>
+      <div class="add-subtask-row">
+        <input type="text" id="new-subtask-input" placeholder="Новая подзадача…" maxlength="100" />
+        <button type="button" id="add-subtask-btn" class="btn-tonal">Добавить</button>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="goal-delete-btn" class="btn-text danger hidden">Удалить</button>
+        <button type="submit" class="btn-filled">Сохранить</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ---------- Форма финансовой операции ---------- -->
+  <div id="modal-transaction" class="modal-sheet hidden">
+    <div class="modal-header">
+      <h2 id="transaction-modal-title">Новая операция</h2>
+      <button class="icon-btn close-modal">✕</button>
+    </div>
+    <form id="transaction-form" class="modal-body">
+      <input type="hidden" id="transaction-id" />
+      <div class="segmented" id="transaction-type-segmented">
+        <button type="button" class="segment active income-seg" data-value="income">Доход</button>
+        <button type="button" class="segment expense-seg" data-value="expense">Расход</button>
+      </div>
+      <label>Сумма
+        <input type="number" id="transaction-amount" required min="0.01" step="0.01" placeholder="0" />
+      </label>
+      <label>Категория
+        <input type="text" id="transaction-category" list="transaction-categories-list" required placeholder="Продукты, Зарплата…" />
+        <datalist id="transaction-categories-list"></datalist>
+      </label>
+      <label>Дата
+        <input type="date" id="transaction-date" required />
+      </label>
+      <label>Заметка
+        <input type="text" id="transaction-note" maxlength="120" placeholder="Комментарий…" />
+      </label>
+      <div class="modal-actions">
+        <button type="button" id="transaction-delete-btn" class="btn-text danger hidden">Удалить</button>
+        <button type="submit" class="btn-filled">Сохранить</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ---------- Форма бюджета ---------- -->
+  <div id="modal-budget" class="modal-sheet hidden">
+    <div class="modal-header">
+      <h2>Бюджет на месяц</h2>
+      <button class="icon-btn close-modal">✕</button>
+    </div>
+    <form id="budget-form" class="modal-body">
+      <label>Сумма бюджета
+        <input type="number" id="budget-amount" min="0" step="0.01" placeholder="0" required />
+      </label>
+      <div class="modal-actions">
+        <button type="submit" class="btn-filled">Сохранить</button>
+      </div>
+    </form>
+  </div>
+
+</div>
+
+<!-- ============================== TOAST ============================== -->
+<div id="toast" class="toast hidden"></div>
+
+<!-- Scripts (обычные, не модули — чтобы работало и через file://) -->
+<script src="database.js"></script>
+<script src="charts.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
