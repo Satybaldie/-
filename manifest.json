@@ -1,0 +1,34 @@
+{
+  "name": "Life Tracker — Привычки, Цели, Финансы",
+  "short_name": "Life Tracker",
+  "description": "Офлайн-приложение для трекинга привычек, целей и финансов. Все данные хранятся только на вашем устройстве.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#6750A4",
+  "theme_color": "#6750A4",
+  "lang": "ru",
+  "dir": "ltr",
+  "categories": ["productivity", "lifestyle", "finance"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
