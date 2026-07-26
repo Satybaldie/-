@@ -5,7 +5,10 @@
    ========================================================================== */
 
 const DB_NAME = 'LifeTrackerDB';
-const DB_VERSION = 1;
+/* Версия увеличена с 1 до 2, чтобы добавить хранилище напоминаний.
+   Существующие данные пользователей (привычки, цели, финансы) не затрагиваются —
+   onupgradeneeded ниже создаёт только то, чего ещё нет в базе. */
+const DB_VERSION = 2;
 
 /* Названия хранилищ (object stores) */
 const STORES = {
@@ -15,6 +18,7 @@ const STORES = {
   SUBTASKS: 'subtasks',
   TRANSACTIONS: 'transactions',
   BUDGETS: 'budgets',
+  REMINDERS: 'reminders',
 };
 
 /* Ссылка на открытую базу данных (заполняется после initDB) */
@@ -86,6 +90,17 @@ function initDB() {
       // --- Бюджеты по месяцам ---
       if (!database.objectStoreNames.contains(STORES.BUDGETS)) {
         database.createObjectStore(STORES.BUDGETS, { keyPath: 'month' });
+      }
+
+      // --- Напоминания ---
+      if (!database.objectStoreNames.contains(STORES.REMINDERS)) {
+        const reminders = database.createObjectStore(STORES.REMINDERS, {
+          keyPath: 'id',
+          autoIncrement: true,
+        });
+        reminders.createIndex('datetime', 'datetime', { unique: false });
+        reminders.createIndex('active', 'active', { unique: false });
+        reminders.createIndex('linkedType', 'linkedType', { unique: false });
       }
     };
 
@@ -421,20 +436,73 @@ const FinanceAPI = {
 };
 
 /* ==========================================================================
+   API: Напоминания (Reminders)
+   ========================================================================== */
+
+const RemindersAPI = {
+  /**
+   * data.datetime — строка вида 'YYYY-MM-DDTHH:MM' (значение <input type="datetime-local">)
+   * data.repeat — 'none' | 'daily' | 'weekly' | 'monthly'
+   * data.linkedType — 'none' | 'habit' | 'goal' | 'transaction'
+   * data.linkedId — id связанной записи или null
+   */
+  async create(data) {
+    const reminder = {
+      title: data.title,
+      message: data.message || '',
+      datetime: data.datetime,
+      repeat: data.repeat || 'none',
+      linkedType: data.linkedType || 'none',
+      linkedId: data.linkedId || null,
+      active: true,
+      lastFiredAt: null,
+      createdAt: new Date().toISOString(),
+    };
+    return dbAdd(STORES.REMINDERS, reminder);
+  },
+
+  async update(id, changes) {
+    const reminder = await dbGet(STORES.REMINDERS, id);
+    if (!reminder) throw new Error('Напоминание не найдено');
+    const updated = { ...reminder, ...changes, id };
+    return dbPut(STORES.REMINDERS, updated);
+  },
+
+  async remove(id) {
+    return dbDelete(STORES.REMINDERS, id);
+  },
+
+  async getAll() {
+    return dbGetAll(STORES.REMINDERS);
+  },
+
+  async getById(id) {
+    return dbGet(STORES.REMINDERS, id);
+  },
+
+  /** Все напоминания, привязанные к конкретной привычке/цели/операции */
+  async getForLinked(linkedType, linkedId) {
+    const all = await dbGetAll(STORES.REMINDERS);
+    return all.filter((r) => r.linkedType === linkedType && r.linkedId === linkedId);
+  },
+};
+
+/* ==========================================================================
    Экспорт / импорт всей базы (резервная копия в JSON)
    ========================================================================== */
 
 const BackupAPI = {
   async exportAll() {
-    const [habits, habitLogs, goals, subtasks, transactions, budgets] = await Promise.all([
+    const [habits, habitLogs, goals, subtasks, transactions, budgets, reminders] = await Promise.all([
       dbGetAll(STORES.HABITS),
       dbGetAll(STORES.HABIT_LOGS),
       dbGetAll(STORES.GOALS),
       dbGetAll(STORES.SUBTASKS),
       dbGetAll(STORES.TRANSACTIONS),
       dbGetAll(STORES.BUDGETS),
+      dbGetAll(STORES.REMINDERS),
     ]);
-    return { habits, habitLogs, goals, subtasks, transactions, budgets, exportedAt: new Date().toISOString() };
+    return { habits, habitLogs, goals, subtasks, transactions, budgets, reminders, exportedAt: new Date().toISOString() };
   },
 
   async importAll(data) {
@@ -455,5 +523,6 @@ const BackupAPI = {
     await clearAndFill(STORES.SUBTASKS, data.subtasks);
     await clearAndFill(STORES.TRANSACTIONS, data.transactions);
     await clearAndFill(STORES.BUDGETS, data.budgets);
+    await clearAndFill(STORES.REMINDERS, data.reminders);
   },
 };

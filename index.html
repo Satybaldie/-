@@ -32,6 +32,7 @@
 <header class="top-app-bar">
   <h1 id="page-title">Привычки</h1>
   <div class="top-actions">
+    <button id="bell-btn" class="icon-btn" title="Напоминания">🔔</button>
     <button id="theme-toggle-btn" class="icon-btn" title="Сменить тему">🌙</button>
     <button id="menu-btn" class="icon-btn" title="Меню">⋮</button>
   </div>
@@ -63,6 +64,27 @@
     <div id="habits-empty" class="empty-state hidden">
       <div class="empty-icon">🌱</div>
       <p>Пока нет привычек. Нажмите «+», чтобы создать первую!</p>
+    </div>
+  </section>
+
+  <!-- ---------- CALENDAR VIEW ---------- -->
+  <section id="view-calendar" class="view hidden">
+    <div class="calendar-toolbar">
+      <button id="cal-prev-month" class="icon-btn">‹</button>
+      <button id="calendar-month-label" class="calendar-month-label-btn"></button>
+      <button id="cal-next-month" class="icon-btn">›</button>
+    </div>
+    <button id="cal-today-btn" class="chip today-chip">Сегодня</button>
+
+    <div id="calendar-grid" class="calendar-grid"></div>
+
+    <div class="chart-legend calendar-legend">
+      <div class="legend-item"><span class="legend-dot" style="background:#386A20"></span>Привычка выполнена</div>
+      <div class="legend-item"><span class="legend-dot" style="background:#79747E"></span>Привычка запланирована</div>
+      <div class="legend-item"><span class="legend-dot" style="background:#7D5260"></span>Дедлайн цели</div>
+      <div class="legend-item"><span class="legend-dot" style="background:#2E7D32"></span>Доход</div>
+      <div class="legend-item"><span class="legend-dot" style="background:#BA1A1A"></span>Расход</div>
+      <div class="legend-item"><span class="legend-dot" style="background:#F9A825"></span>Напоминание</div>
     </div>
   </section>
 
@@ -167,6 +189,9 @@
   <button class="nav-item active" data-view="habits">
     <span class="nav-icon">✅</span><span class="nav-label">Привычки</span>
   </button>
+  <button class="nav-item" data-view="calendar">
+    <span class="nav-icon">📅</span><span class="nav-label">Календарь</span>
+  </button>
   <button class="nav-item" data-view="goals">
     <span class="nav-icon">🎯</span><span class="nav-label">Цели</span>
   </button>
@@ -263,6 +288,7 @@
       </div>
       <div id="habit-calendar" class="habit-calendar"></div>
       <div class="modal-actions">
+        <button type="button" id="habit-detail-remind-btn" class="btn-text">🔔 Напомнить</button>
         <button type="button" id="habit-detail-edit-btn" class="btn-tonal">Редактировать</button>
       </div>
     </div>
@@ -302,6 +328,7 @@
       </div>
 
       <div class="modal-actions">
+        <button type="button" id="goal-remind-btn" class="btn-text">🔔 Напомнить</button>
         <button type="button" id="goal-delete-btn" class="btn-text danger hidden">Удалить</button>
         <button type="submit" class="btn-filled">Сохранить</button>
       </div>
@@ -334,6 +361,7 @@
         <input type="text" id="transaction-note" maxlength="120" placeholder="Комментарий…" />
       </label>
       <div class="modal-actions">
+        <button type="button" id="transaction-remind-btn" class="btn-text hidden">🔔 Напомнить</button>
         <button type="button" id="transaction-delete-btn" class="btn-text danger hidden">Удалить</button>
         <button type="submit" class="btn-filled">Сохранить</button>
       </div>
@@ -356,6 +384,112 @@
     </form>
   </div>
 
+  <!-- ---------- Детальный просмотр дня календаря ---------- -->
+  <div id="modal-day-detail" class="modal-sheet hidden">
+    <div class="modal-header">
+      <h2 id="day-detail-title">День</h2>
+      <button class="icon-btn close-modal">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="day-detail-habits" class="day-detail-section hidden">
+        <h3>✅ Привычки</h3>
+        <div id="day-detail-habits-list" class="day-events-list"></div>
+      </div>
+      <div id="day-detail-goals" class="day-detail-section hidden">
+        <h3>🎯 Дедлайны целей</h3>
+        <div id="day-detail-goals-list" class="day-events-list"></div>
+      </div>
+      <div id="day-detail-finance" class="day-detail-section hidden">
+        <h3>💰 Финансовые операции</h3>
+        <div id="day-detail-finance-list" class="day-events-list"></div>
+      </div>
+      <div id="day-detail-reminders" class="day-detail-section hidden">
+        <h3>🔔 Напоминания</h3>
+        <div id="day-detail-reminders-list" class="day-events-list"></div>
+      </div>
+      <div id="day-detail-empty" class="empty-state" style="padding:24px 0;">
+        <p>Нажмите ниже, чтобы добавить напоминание на этот день.</p>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="day-detail-add-reminder" class="btn-tonal">🔔 Добавить напоминание</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ---------- Форма напоминания ---------- -->
+  <div id="modal-reminder" class="modal-sheet hidden">
+    <div class="modal-header">
+      <h2 id="reminder-modal-title">Новое напоминание</h2>
+      <button class="icon-btn close-modal">✕</button>
+    </div>
+    <form id="reminder-form" class="modal-body">
+      <input type="hidden" id="reminder-id" />
+      <input type="hidden" id="reminder-linked-type" value="none" />
+      <input type="hidden" id="reminder-linked-id" value="" />
+      <span id="reminder-linked-badge" class="linked-badge hidden"></span>
+
+      <label>Название
+        <input type="text" id="reminder-title" required maxlength="80" placeholder="Например: Выпить воду" />
+      </label>
+      <label>Сообщение (необязательно)
+        <textarea id="reminder-message" maxlength="200" placeholder="Дополнительный текст напоминания…"></textarea>
+      </label>
+      <label>Дата и время
+        <input type="datetime-local" id="reminder-datetime" required />
+      </label>
+      <label>Повтор</label>
+      <div class="segmented" id="reminder-repeat-segmented">
+        <button type="button" class="segment active" data-value="none">Без повтора</button>
+        <button type="button" class="segment" data-value="daily">Ежедневно</button>
+        <button type="button" class="segment" data-value="weekly">Еженедельно</button>
+        <button type="button" class="segment" data-value="monthly">Ежемесячно</button>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="reminder-delete-btn" class="btn-text danger hidden">Удалить</button>
+        <button type="submit" class="btn-filled">Сохранить</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ---------- Список всех напоминаний ---------- -->
+  <div id="modal-reminders-list" class="modal-sheet hidden">
+    <div class="modal-header">
+      <h2>Напоминания</h2>
+      <button class="icon-btn close-modal">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="notification-permission-banner" class="notification-banner hidden">
+        <span class="banner-text"></span>
+        <button type="button" class="banner-btn btn-tonal">Включить</button>
+      </div>
+
+      <div id="reminders-list" class="card-list"></div>
+      <div id="reminders-empty" class="empty-state hidden">
+        <div class="empty-icon">🔔</div>
+        <p>Напоминаний пока нет.</p>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="add-reminder-btn" class="btn-filled">+ Новое напоминание</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ============================== Всплывающее окно напоминания (fallback) ============================== -->
+<div id="reminder-popup-overlay" class="reminder-popup-overlay hidden">
+  <div class="reminder-popup-card">
+    <div class="reminder-popup-icon">🔔</div>
+    <div class="reminder-popup-time" id="reminder-popup-time"></div>
+    <h2 id="reminder-popup-title"></h2>
+    <p id="reminder-popup-body"></p>
+    <div class="reminder-popup-actions">
+      <button id="reminder-popup-snooze" class="btn-tonal">Отложить на 10 мин</button>
+      <button id="reminder-popup-dismiss" class="btn-filled">Хорошо</button>
+    </div>
+  </div>
 </div>
 
 <!-- ============================== TOAST ============================== -->
@@ -364,6 +498,8 @@
 <!-- Scripts (обычные, не модули — чтобы работало и через file://) -->
 <script src="database.js"></script>
 <script src="charts.js"></script>
+<script src="reminders.js"></script>
+<script src="calendar.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

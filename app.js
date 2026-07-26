@@ -17,6 +17,8 @@ const state = {
   habitDetailId: null,
   habitCalMonth: new Date(),
   editingSubtasks: [], // временный список подзадач при создании/редактировании цели (ещё не сохранённой)
+  calendarMonth: new Date(),
+  selectedCalendarDate: null,
 };
 
 /* ==========================================================================
@@ -73,7 +75,7 @@ function toggleTheme() {
 /* ==========================================================================
    Навигация между вкладками
    ========================================================================== */
-const VIEW_TITLES = { habits: 'Привычки', goals: 'Цели', finance: 'Финансы', stats: 'Статистика' };
+const VIEW_TITLES = { habits: 'Привычки', calendar: 'Календарь', goals: 'Цели', finance: 'Финансы', stats: 'Статистика' };
 
 function switchView(viewName) {
   state.currentView = viewName;
@@ -84,8 +86,10 @@ function switchView(viewName) {
   });
   document.getElementById('page-title').textContent = VIEW_TITLES[viewName];
   document.getElementById('fab-add').classList.toggle('hidden', viewName === 'stats');
+  document.getElementById('fab-add').title = viewName === 'calendar' ? 'Добавить напоминание' : 'Добавить';
 
   if (viewName === 'habits') renderHabits();
+  if (viewName === 'calendar') renderCalendarView();
   if (viewName === 'goals') renderGoals();
   if (viewName === 'finance') renderFinance();
   if (viewName === 'stats') renderStats();
@@ -611,6 +615,7 @@ function openTransactionForm(t = null) {
   document.getElementById('transaction-id').value = t ? t.id : '';
   document.getElementById('transaction-modal-title').textContent = t ? 'Редактировать операцию' : 'Новая операция';
   document.getElementById('transaction-delete-btn').classList.toggle('hidden', !t);
+  document.getElementById('transaction-remind-btn').classList.toggle('hidden', !t);
   document.getElementById('transaction-amount').value = t ? t.amount : '';
   document.getElementById('transaction-category').value = t ? t.category : '';
   document.getElementById('transaction-date').value = t ? t.date : todayStr();
@@ -854,6 +859,7 @@ async function init() {
     if (state.currentView === 'habits') openHabitForm();
     if (state.currentView === 'goals') openGoalForm();
     if (state.currentView === 'finance') openTransactionForm();
+    if (state.currentView === 'calendar') openReminderForm();
   });
 
   /* ---------- Привычки: события ---------- */
@@ -890,6 +896,32 @@ async function init() {
   document.getElementById('habit-cal-next').addEventListener('click', () => {
     state.habitCalMonth.setMonth(state.habitCalMonth.getMonth() + 1);
     renderHabitDetail();
+  });
+
+  /* ---------- Календарь: события ---------- */
+  document.getElementById('cal-prev-month').addEventListener('click', () => shiftCalendarMonth(-1));
+  document.getElementById('cal-next-month').addEventListener('click', () => shiftCalendarMonth(1));
+  document.getElementById('cal-today-btn').addEventListener('click', goToCalendarToday);
+
+  /* ---------- Напоминания: быстрые кнопки в карточках привычки/цели/операции ---------- */
+  document.getElementById('habit-detail-remind-btn').addEventListener('click', async () => {
+    const habit = await HabitsAPI.getById(state.habitDetailId);
+    closeModal();
+    openReminderForm(null, { type: 'habit', id: habit.id, label: habit.name });
+  });
+  document.getElementById('goal-remind-btn').addEventListener('click', async () => {
+    const id = document.getElementById('goal-id').value;
+    const title = document.getElementById('goal-title').value.trim() || 'Цель';
+    let goalId = id ? Number(id) : await saveGoalForm(null, true);
+    closeModal();
+    openReminderForm(null, { type: 'goal', id: goalId, label: title });
+  });
+  document.getElementById('transaction-remind-btn').addEventListener('click', () => {
+    const id = document.getElementById('transaction-id').value;
+    if (!id) return;
+    const category = document.getElementById('transaction-category').value.trim() || 'Операция';
+    closeModal();
+    openReminderForm(null, { type: 'transaction', id: Number(id), label: category });
   });
 
   /* ---------- Цели: события ---------- */
@@ -939,6 +971,9 @@ async function init() {
 
   // --- Первый рендер ---
   switchView('habits');
+
+  // --- Напоминания: разрешения на уведомления + периодическая проверка ---
+  initReminders();
 
   // --- Регистрация service worker (для офлайн-работы и установки на экран) ---
   registerServiceWorker();

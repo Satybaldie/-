@@ -6,7 +6,7 @@
 
 /* Меняйте номер версии при обновлении файлов приложения —
    это заставит service worker пересохранить кэш. */
-const CACHE_VERSION = 'life-tracker-v1';
+const CACHE_VERSION = 'life-tracker-v2';
 
 /* Список файлов, которые нужно закэшировать для офлайн-работы.
    Пути указаны относительно расположения service-worker.js. */
@@ -17,6 +17,8 @@ const APP_SHELL_FILES = [
   './app.js',
   './database.js',
   './charts.js',
+  './reminders.js',
+  './calendar.js',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
